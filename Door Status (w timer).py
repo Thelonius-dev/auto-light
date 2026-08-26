@@ -1,9 +1,12 @@
 import cv2
 import time
-
+import requests
 camera = cv2.VideoCapture(0)
 first_frame = None
 open_start = None
+prev_status = "Door Closed"
+esp32_ip = "192.168.1.17"
+status = "Door Closed"
 
 while True:
     ret, frame = camera.read()
@@ -40,22 +43,36 @@ while True:
 
     changed_pixels = cv2.countNonZero(threshold) #counts all the pixels at 255
     cv2.putText(frame, str(changed_pixels) , (30,100), cv2.FONT_HERSHEY_SIMPLEX,1,(255,0,255),2)
-    if changed_pixels > 30000:
+    if changed_pixels > 40000:
 
         if open_start is None:
             open_start = time.time()
 
         elapsed = time.time() - open_start
 
-        print(elapsed)
+        if(elapsed>=5 and elapsed<=5.1): #add the range since python cant accuraetly get it down to the millisecond
+             print(elapsed)
 
         if elapsed >= 5:
             status = "Door Open"
-
+            
     else:
 
         open_start = None
         status = "Door Closed"
+
+    
+    if status != prev_status: # this is so that an infinite amount of signals arent sent and only when the signal changes its sent
+
+        print("Status Changed:", status)
+        if status == "Door Open":
+                    requests.get("http://"+esp32_ip+"/open")
+                     
+        else:
+                    requests.get("http://"+esp32_ip+"/closed")
+                    
+        prev_status = status 
+      
 
     cv2.putText(
         frame,
